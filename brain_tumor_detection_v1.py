@@ -1,23 +1,4 @@
 
-"""
-Brain Tumor Detection - Version 1.0
-Author: Ankita Kulkarni
-
-Improved standalone Python script derived from the original notebook workflow.
-Changes:
-- Modular structure
-- Data augmentation
-- Clear train/validation split
-- Better CNN architecture with BatchNorm and Dropout
-- Evaluation metrics
-- Ready for GitHub project structure
-
-Dataset:
-brain_tumor_dataset/
-    yes/
-    no/
-"""
-
 import os
 import numpy as np
 from PIL import Image
@@ -30,21 +11,13 @@ from torchvision import transforms
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
 
-# --------------------------------------------------
-# Configuration
-# --------------------------------------------------
-
-DATA_DIR = "brain_tumor_dataset"
+DATA_DIR = "C:\Users\ankit\PycharmProjects\MRI_TUMOR_DETECTOR\set1\data\brain_tumor_dataset"
 IMG_SIZE = 128
 BATCH_SIZE = 32
 EPOCHS = 20
 LR = 1e-3
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-
-# --------------------------------------------------
-# Dataset
-# --------------------------------------------------
 
 class BrainTumorDataset(Dataset):
 
@@ -78,9 +51,6 @@ class BrainTumorDataset(Dataset):
         return image, torch.tensor(label, dtype=torch.float32)
 
 
-# --------------------------------------------------
-# Transformations
-# --------------------------------------------------
 
 transform = transforms.Compose([
     transforms.Resize((IMG_SIZE, IMG_SIZE)),
@@ -89,10 +59,6 @@ transform = transforms.Compose([
     transforms.ToTensor(),
 ])
 
-
-# --------------------------------------------------
-# Improved CNN
-# --------------------------------------------------
 
 class TumorDetector(nn.Module):
 
@@ -130,9 +96,6 @@ class TumorDetector(nn.Module):
         return x
 
 
-# --------------------------------------------------
-# Training
-# --------------------------------------------------
 
 def train_model(model, train_loader, optimizer, criterion):
 
@@ -158,9 +121,7 @@ def train_model(model, train_loader, optimizer, criterion):
     return total_loss / len(train_loader)
 
 
-# --------------------------------------------------
 # Evaluation
-# --------------------------------------------------
 
 def evaluate(model, loader):
 
@@ -186,10 +147,6 @@ def evaluate(model, loader):
     print("Recall   :", recall_score(y_true, y_pred))
     print("F1 Score :", f1_score(y_true, y_pred))
 
-
-# --------------------------------------------------
-# Main
-# --------------------------------------------------
 
 if __name__ == "__main__":
 
