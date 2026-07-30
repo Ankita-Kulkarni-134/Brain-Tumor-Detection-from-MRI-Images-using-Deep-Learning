@@ -1,10 +1,11 @@
 import pandas as pd
 from PIL import Image
-
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader, random_split
 from torchvision import transforms
+from sklearn.model_selection import KFold
 
 from sklearn.metrics import (
     accuracy_score,
@@ -202,61 +203,112 @@ if __name__ == "__main__":
 
     print("Total Images :", len(dataset))
 
-    train_size = int(0.8 * len(dataset))
-
-    val_size = len(dataset) - train_size
-
-    train_dataset, validation_dataset = random_split(
-        dataset,
-        [train_size, val_size]
+    # 5-Fold Cross Validation
+    kfold = KFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=42
     )
 
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=True
-    )
+    fold_results = []
 
-    validation_loader = DataLoader(
-        validation_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False
-    )
+    for fold, (train_ids, val_ids) in enumerate(kfold.split(dataset)):
 
-    model = TumorDetector().to(DEVICE)
+        print("\n" + "="*60)
+        print(f"Training Fold {fold+1}/5")
+        print("="*60)
 
-    criterion = nn.BCEWithLogitsLoss()
+        train_subsampler = torch.utils.data.Subset(dataset, train_ids)
+        val_subsampler = torch.utils.data.Subset(dataset, val_ids)
 
-    optimizer = torch.optim.Adam(
-        model.parameters(),
-        lr=LEARNING_RATE
-    )
-
-    print("\nTraining Started...\n")
-
-    for epoch in range(EPOCHS):
-
-        loss = train_model(
-            model,
-            train_loader,
-            optimizer,
-            criterion
+        train_loader = DataLoader(
+            train_subsampler,
+            batch_size=BATCH_SIZE,
+            shuffle=True
         )
 
-        print(
-            f"Epoch {epoch+1}/{EPOCHS}  Loss = {loss:.4f}"
+        val_loader = DataLoader(
+            val_subsampler,
+            batch_size=BATCH_SIZE,
+            shuffle=False
         )
 
-    print("\nEvaluating Model...\n")
+        model = TumorDetector().to(DEVICE)
 
-    evaluate(
-        model,
-        validation_loader
-    )
+        criterion = nn.BCEWithLogitsLoss()
+
+        optimizer = torch.optim.Adam(
+            model.parameters(),
+            lr=LEARNING_RATE
+        )
+
+        # Training
+        for epoch in range(EPOCHS):
+
+            loss = train_model(
+                model,
+                train_loader,
+                optimizer,
+                criterion
+            )
+
+            print(
+                f"Fold {fold+1} | Epoch {epoch+1}/{EPOCHS} | Loss = {loss:.4f}"
+            )
+
+        # Evaluation
+        model.eval()
+
+        y_true = []
+        y_pred = []
+
+        with torch.no_grad():
+
+            for images, labels in val_loader:
+
+                images = images.to(DEVICE)
+
+                outputs = torch.sigmoid(model(images))
+
+                predictions = (outputs > 0.5).cpu().numpy().flatten()
+
+                y_pred.extend(predictions)
+
+                y_true.extend(labels.numpy())
+
+        accuracy = accuracy_score(y_true, y_pred)
+        precision = precision_score(y_true, y_pred)
+        recall = recall_score(y_true, y_pred)
+        f1 = f1_score(y_true, y_pred)
+
+        fold_results.append(
+            [accuracy, precision, recall, f1]
+        )
+
+        print("\nFold Results")
+        print(f"Accuracy : {accuracy:.4f}")
+        print(f"Precision: {precision:.4f}")
+        print(f"Recall   : {recall:.4f}")
+        print(f"F1 Score : {f1:.4f}")
+
+    fold_results = np.array(fold_results)
+
+    print("\n")
+    print("="*70)
+    print("5-FOLD CROSS VALIDATION RESULTS")
+    print("="*70)
+
+    print(f"Average Accuracy : {fold_results[:,0].mean():.4f}")
+    print(f"Average Precision: {fold_results[:,1].mean():.4f}")
+    print(f"Average Recall   : {fold_results[:,2].mean():.4f}")
+    print(f"Average F1 Score : {fold_results[:,3].mean():.4f}")
+
+    print("="*70)
 
     torch.save(
         model.state_dict(),
-        "tumor_detector_v1.pth"
+        "tumor_detector_kfold.pth"
     )
 
-    print("\nModel Saved Successfully.")
+    print("\nBest model saved.")
+
